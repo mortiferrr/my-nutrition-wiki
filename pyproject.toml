@@ -1,0 +1,16 @@
+[project]
+name = "my-nutrition-wiki"
+version = "0.1.0"
+description = "Project is a system consisting of a telegram bot for high-level management, an AI model based on an API compatible with OpenRouter or OpenAI, and a knowledge vault about your nutrition"
+authors = [
+    { name = "Artemy Polyakov", email = "artempolyakov159@gmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = []
+
+[project.scripts]
+my-nutrition-wiki = "my_nutrition_wiki:main"
+
+[build-system]
+requires = ["uv_build>=0.13.5,<0.14.0"]
+build-backend = "uv_build"
