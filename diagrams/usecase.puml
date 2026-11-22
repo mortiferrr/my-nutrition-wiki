@@ -1,0 +1,59 @@
+@startuml usecase
+
+left to right direction
+
+actor "Пользователь" as User
+
+rectangle "MyNutritionWiki" {
+    package "Профили" {
+        usecase "Создать профиль" as CreateProfile
+        usecase "Редактировать профиль" as EditProfile
+        usecase "Удалить профиль" as DelProfile
+        usecase "Запросить описание профиля" as ReqProfile
+    }
+
+    package "Планирование питания" {
+        usecase "Создать план питания" as CreatePlan
+        usecase "Сгенерировать план питания" as GenPlan
+        usecase "Редактировать план питания" as EditPlan
+        usecase "Проанализировать план питания" as AnalysePlan
+        usecase "Удалить план питания" as DelPlan
+        usecase "Запросить планы питания" as ReqPlans
+    }
+
+    package "Учет питания" {
+        usecase "Зарегистрировать приём пищи" as RegMeal
+        usecase "Запросить сводку дня" as ReqDaySummary
+        usecase "Запросить статистику питания" as ReqMealsStats
+    }
+
+    package "Заметки" {
+        usecase "Создать заметку" as CreateNote
+        usecase "Удалить заметку" as DelNote
+        usecase "Редактировать заметку" as EditNote
+        usecase "Запросить заметки" as ReqNotes
+    }
+}
+
+User -- CreateProfile
+User -- EditProfile
+User -- DelProfile
+User -- ReqProfile
+
+User -- CreatePlan
+User -- GenPlan
+User -- EditPlan
+User -- AnalysePlan
+User -- DelPlan
+User -- ReqPlans
+
+User -- RegMeal
+User -- ReqDaySummary
+User -- ReqMealsStats
+
+User -- CreateNote
+User -- DelNote
+User -- EditNote
+User -- ReqNotes
+
+@enduml
