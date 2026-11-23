@@ -3,10 +3,24 @@ name = "my-nutrition-wiki"
 version = "0.1.0"
 description = "Project is a system consisting of a telegram bot for high-level management, an AI model based on an API compatible with OpenRouter or OpenAI, and a knowledge vault about your nutrition"
 authors = [
-    { name = "Artemy Polyakov", email = "artempolyakov159@gmail.com" }
+    { name = "Artemy Polyakov", email = "artempolyakov159@gmail.com" },
+    { name = "Codex", email = "codex@openai.com" }
 ]
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "aiofiles>=25.1.0",
+    "aiogram>=3.34.0",
+    "langchain>=1.5.2",
+    "markdown-it-py>=4.3.0",
+    "pydantic>=2.14.4",
+    "pyyaml>=6.0.4",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]
 
 [project.scripts]
 my-nutrition-wiki = "my_nutrition_wiki:main"
@@ -14,3 +28,40 @@ my-nutrition-wiki = "my_nutrition_wiki:main"
 [build-system]
 requires = ["uv_build>=0.13.5,<0.14.0"]
 build-backend = "uv_build"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 88
+extend-exclude = ["tests"]
+
+[tool.ruff.format]
+docstring-code-format = true
+docstring-code-line-length = 88
+indent-style = "space"
+quote-style = "double"
+
+[tool.ruff.lint]
+select = [
+    "F",    # Pyflakes
+    "E",    # pycodestyle errors
+    "W",    # pycodestyle warnings
+    "I",    # isort
+    "N",    # pep8-naming
+    "A",    # flake8-builtins
+    "B",    # flake8-bugbear
+    "UP",   # pyupgrade
+    "ICN",  # flake8-import-conventions
+    "TID",  # flake8-tidy-imports
+    "ISC",  # flake8-implicit-str-concat
+    "PTH",  # flake8-use-pathlib
+    "SIM",  # flake8-simplify
+    "C90",  # mccabe
+    "NPY",  # NumPy-specific rules
+    "F841",  # unused local variable
+    "ARG002" # unused method argument
+]
+ignore = ["E501"]
+task-tags = ["TODO", "FIXME", "HACK", "NOTE"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
