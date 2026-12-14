@@ -22,7 +22,7 @@ from .actions import (
 )
 from .journal import Snapshot
 from .markdown import daily_text
-from .models import Intent, Meal, Model, Record
+from .models import Intent, Kind, Meal, Model, Record
 from .vault import Library, Vault, fill_days
 
 COMMANDS = {
@@ -45,6 +45,34 @@ HELP = "\n".join(
         "Для уточнения ответьте на сообщение бота через «Ответить».",
     ]
 )
+
+HELP_TOPICS: dict[Kind, str] = {
+    "profile": (
+        "Чтобы создать профиль, напишите «Создай профиль Я». "
+        "Можно выбрать другое имя и указать часовой пояс. "
+        "По умолчанию используется Europe/Moscow."
+    ),
+    "event": (
+        "Чтобы записать приём пищи, напишите «Сегодня на завтрак ел овсянку». "
+        "Можно добавить количество, калории и БЖУ. "
+        "Чтобы открыть дневник за сегодня, используйте /today."
+    ),
+    "plan": (
+        "Чтобы создать план, напишите «Создай план Рабочий день. "
+        "Завтрак в 08:00, обед в 13:00, ужин в 19:00». "
+        "Чтобы назначить план профилю, используйте /set_meals_plan, "
+        "а чтобы снять план — /cancel_meals_plan. Активный график доступен по /schedule."
+    ),
+    "note": (
+        "Чтобы сохранить заметку, напишите «Создай заметку: купить овсянку». "
+        "Можно попросить привязать её к профилю, приёму пищи или плану. "
+        "Список заметок доступен по /notes."
+    ),
+    "summary": (
+        "Дневные сводки создаются автоматически после местной полуночи. "
+        "Чтобы посмотреть итог за конкретный день, напишите «Покажи сводку за вчера»."
+    ),
+}
 
 
 class Interpreter(Protocol):
@@ -508,13 +536,15 @@ class Service:
         library = self.vault.load()
         records = library.owned(msg.user)
         reply = bool(request and msg.reply_to and msg.reply_to == request.bound)
-        if msg.reply_to and request and not reply:
-            return Reply(text="Ответьте на актуальный запрос через /pending.")
         intent = await self._interpret(
             command, msg, records, request if reply else None
         )
         if intent.action == "help":
-            return Reply(text=HELP)
+            return Reply(
+                text=HELP_TOPICS.get(intent.kind, HELP) if intent.kind else HELP
+            )
+        if msg.reply_to and request and not reply:
+            return Reply(text="Ответьте на актуальный запрос через /pending.")
         if intent.action == "read":
             return self._read(records, msg, intent)
         return self._write(library, request, msg, intent, reply, command)

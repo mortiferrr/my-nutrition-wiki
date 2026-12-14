@@ -501,3 +501,37 @@ def test_meal_with_partial_macros_is_saved_and_shown_in_diary(tmp_path):
     (meal,) = records(service, "event")
     assert meal.items == intent.meals[0].items
     assert "Углеводы, г" in next((tmp_path / "events").rglob("*.md")).read_text()
+
+
+def test_profile_help_works_as_a_message_and_as_a_reply(tmp_path):
+    service = make_service(tmp_path)
+    general = send(service, 1, text="/help")
+    assert "/today" in general.text
+    for number, reply_to in [(2, None), (3, 100)]:
+        answer = send(
+            service,
+            number,
+            Intent(action="help", kind="profile"),
+            text="Расскажи как создавать профиль",
+            reply_to=reply_to,
+        )
+        assert "Создай профиль Я" in answer.text
+        assert "Europe/Moscow" in answer.text
+        assert answer.text != general.text
+    assert service.pending(7) is None
+    assert not records(service, "profile")
+
+
+def test_help_reply_to_earlier_message_preserves_pending_request(tmp_path):
+    service = make_service(tmp_path)
+    pending = send(service, 1, Intent(action="create", kind="profile"))
+    service.bind(7, pending.token, 100)
+    answer = send(
+        service,
+        2,
+        Intent(action="help", kind="profile"),
+        text="Как создать профиль?",
+        reply_to=99,
+    )
+    assert "Создай профиль Я" in answer.text
+    assert service.pending(7).token == pending.token
