@@ -11,8 +11,10 @@ dependencies = [
     "aiofiles>=25.1.0",
     "aiogram>=3.34.0",
     "langchain>=1.5.2",
+    "langchain-openai>=1.8.10",
     "markdown-it-py>=4.3.0",
     "pydantic>=2.14.4",
+    "python-slugify>=9.2.1",
     "pyyaml>=6.0.4",
 ]
 
@@ -21,6 +23,7 @@ dev = [
     "pyright>=1.1.414",
     "pytest>=9.2.0",
     "ruff>=0.17.6",
+    "types-pyyaml>=6.0.12.20261206",
 ]
 
 [project.scripts]
