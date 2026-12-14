@@ -291,7 +291,12 @@ class Service:
 
     def pending(self, user: int) -> Request | None:
         data = self.vault.read(state_path(user))
-        return Request.model_validate_json(data) if data else None
+        if not data:
+            return None
+        request = Request.model_validate_json(data)
+        if request.stage == "clarify" and request.intent.is_general_clarification:
+            return None
+        return request
 
     def bind(self, user: int, token: str, message: int) -> None:
         request = self.pending(user)
@@ -528,7 +533,10 @@ class Service:
                     result.target = detail.id
                     return result
                 return Intent(
-                    action="clarify", question=result.question or "Уточните правку."
+                    action="edit",
+                    kind=detail.kind,
+                    target=detail.id,
+                    question=result.question or "Уточните правку.",
                 )
         return intent
 
@@ -541,6 +549,8 @@ class Service:
         reply: bool,
         command: str,
     ) -> Reply:
+        if intent.is_general_clarification:
+            return Reply(text=intent.question or HELP)
         if request and not reply:
             return Reply(
                 text="Уже есть открытый запрос. Продолжить — /pending. "

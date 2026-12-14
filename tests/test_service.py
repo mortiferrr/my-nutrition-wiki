@@ -409,3 +409,59 @@ def test_repeated_rejected_delete_cannot_be_applied_later(tmp_path):
     click(service, click(service, send(service, 5, text="/cancel_meals_plan")))
     assert send(service, 4, intent) == rejection
     assert service.pending(7) is None
+
+
+def test_general_clarification_does_not_open_a_request(tmp_path):
+    service = make_service(tmp_path)
+    send(service, 1, Intent(action="create", kind="profile", title="Я"))
+    reply = send(
+        service,
+        2,
+        Intent(action="clarify", question="Что хотите сделать?"),
+        text="Привет!",
+    )
+    assert reply.text == "Что хотите сделать?"
+    assert not reply.buttons
+    assert service.pending(7) is None
+    send(
+        service,
+        3,
+        Intent(
+            action="create",
+            kind="event",
+            meals=[Meal(day="today", items=[Item(name="Хлопья", quantity="150 г")])],
+        ),
+    )
+    assert len(records(service, "event")) == 1
+
+
+def test_new_request_works_after_legacy_greeting(tmp_path):
+    from my_nutrition_wiki.service import Request, state_path
+
+    service = make_service(tmp_path)
+    old = Request(
+        initial=message(1, text="Привет!"),
+        intent=Intent(action="clarify", question="Что хотите сделать?"),
+    )
+    old.prepare("clarify", "Что хотите сделать?\nОтветьте на это сообщение.", [])
+    service.vault.journal.write(state_path(7), old.model_dump_json())
+
+    reply = send(service, 2, Intent(action="create", kind="profile", title="Я"))
+    assert reply.text.startswith("Сохранено.")
+    assert service.pending(7) is None
+
+
+def test_meal_in_empty_vault_explains_how_to_create_a_profile(tmp_path):
+    service = make_service(tmp_path)
+    reply = send(
+        service,
+        1,
+        Intent(
+            action="create",
+            kind="event",
+            meals=[Meal(day="today", items=[Item(name="Хлопья")])],
+        ),
+    )
+    assert "Создай профиль" in reply.text
+    assert service.pending(7) is None
+    assert not records(service, "event")

@@ -19,6 +19,11 @@ class RejectedError(Exception):
 def select(records: Records, kind: Kind, name: str | None) -> Record:
     options = [r for r in records.values() if r.kind == kind]
     if not options:
+        if kind == "profile":
+            raise RejectedError(
+                "У вас пока нет профиля. Напишите «Создай профиль Я», "
+                "затем повторите запрос."
+            )
         raise RejectedError("Подходящих записей пока нет.")
     if name:
         exact = records.get(name)

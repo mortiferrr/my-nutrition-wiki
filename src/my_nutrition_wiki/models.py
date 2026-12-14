@@ -53,6 +53,10 @@ class Intent(Model):
     question: str | None = None
     clear: list[str] = Field(default_factory=list[str])
 
+    @property
+    def is_general_clarification(self) -> bool:
+        return self.action == "clarify" and self.kind is None
+
 
 class Record(Model):
     id: str = Field(pattern=r"^[a-zA-Z0-9_-]+$")
