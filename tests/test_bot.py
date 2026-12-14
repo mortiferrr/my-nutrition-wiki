@@ -1,0 +1,41 @@
+import asyncio
+from datetime import datetime, UTC
+from unittest.mock import AsyncMock
+from aiogram.types import Message, User, Chat
+from my_nutrition_wiki.bot import Gateway, Settings
+from my_nutrition_wiki.service import Reply, Service
+
+
+def test_settings(monkeypatch):
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "secret")
+    monkeypatch.setenv("TELEGRAM_USER_IDS", "7,9")
+    monkeypatch.setenv("AI_API_KEY", "secret")
+    monkeypatch.setenv("AI_MODEL", "openai/gpt-4.1-mini")
+    monkeypatch.setenv("AI_BASE_URL", "https://openrouter.ai/api/v1")
+    settings = Settings.from_env()
+    assert settings.allowed == {7, 9} and not settings.notify
+    assert settings.base_url.endswith("/api/v1")
+
+
+def test_access_and_message_delivery():
+    service = AsyncMock(spec=Service)
+    service.recover.return_value = []
+    service.handle.return_value = Reply(text="Ответ")
+    bot = AsyncMock()
+    gateway = Gateway(bot, service, {7})
+
+    def incoming(uid, chat_type="private"):
+        return Message(
+            message_id=3,
+            date=datetime.now(UTC),
+            chat=Chat(id=uid, type=chat_type),
+            from_user=User(id=uid, is_bot=False, first_name="Student"),
+            text="Привет",
+        )
+
+    asyncio.run(gateway.message(incoming(8)))
+    asyncio.run(gateway.message(incoming(7, "group")))
+    service.handle.assert_not_awaited()
+    asyncio.run(gateway.message(incoming(7)))
+    service.handle.assert_awaited_once()
+    bot.send_message.assert_awaited_once()

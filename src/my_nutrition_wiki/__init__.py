@@ -1,2 +1,7 @@
+import asyncio
+
+
 def main() -> None:
-    print("Hello from my-nutrition-wiki!")
+    from .bot import Settings, run
+
+    asyncio.run(run(Settings.from_env()))
