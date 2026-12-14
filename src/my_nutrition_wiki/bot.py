@@ -9,15 +9,18 @@ from pathlib import Path
 from aiogram import Bot, Dispatcher
 from aiogram.exceptions import TelegramAPIError
 from aiogram.types import (
+    BotCommand,
+    BotCommandScopeAllPrivateChats,
     CallbackQuery,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
+    MenuButtonCommands,
     Message,
 )
 
 from .agent import Agent
 from .journal import ConflictError
-from .service import Incoming, Reply, Service
+from .service import COMMANDS, Incoming, Reply, Service
 from .vault import Vault
 
 logger = logging.getLogger(__name__)
@@ -166,11 +169,23 @@ class Gateway:
             await asyncio.sleep(30)
 
 
+async def register_command_menu(bot: Bot) -> None:
+    await bot.set_my_commands(
+        commands=[
+            BotCommand(command=command, description=description)
+            for command, description in COMMANDS.items()
+        ],
+        scope=BotCommandScopeAllPrivateChats(),
+    )
+    await bot.set_chat_menu_button(menu_button=MenuButtonCommands())
+
+
 async def run(settings: Settings) -> None:
     service = Service(
         Vault(settings.vault), Agent(settings.base_url, settings.key, settings.model)
     )
     async with Bot(settings.token) as bot:
+        await register_command_menu(bot)
         gateway = Gateway(bot, service, settings.allowed)
         dispatcher = Dispatcher()
         dispatcher.message.register(gateway.message)

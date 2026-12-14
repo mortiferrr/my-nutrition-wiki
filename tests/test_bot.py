@@ -39,3 +39,41 @@ def test_access_and_message_delivery():
     asyncio.run(gateway.message(incoming(7)))
     service.handle.assert_awaited_once()
     bot.send_message.assert_awaited_once()
+
+
+def test_bot_registers_native_private_chat_menu_on_startup(tmp_path, monkeypatch):
+    from aiogram.types import BotCommandScopeAllPrivateChats, MenuButtonCommands
+    from my_nutrition_wiki.bot import run
+
+    commands = AsyncMock()
+    menu = AsyncMock()
+    polling = AsyncMock()
+    monkeypatch.setattr("aiogram.Bot.set_my_commands", commands)
+    monkeypatch.setattr("aiogram.Bot.set_chat_menu_button", menu)
+    monkeypatch.setattr("aiogram.Dispatcher.start_polling", polling)
+    settings = Settings(
+        "123456789:test",
+        {7},
+        "test-key",
+        "test-model",
+        "https://api.openai.com/v1",
+        tmp_path,
+        False,
+    )
+    asyncio.run(run(settings))
+
+    _, options = commands.await_args
+    assert isinstance(options["scope"], BotCommandScopeAllPrivateChats)
+    assert {entry.command for entry in options["commands"]} == {
+        "start",
+        "help",
+        "today",
+        "schedule",
+        "notes",
+        "set_meals_plan",
+        "cancel_meals_plan",
+        "pending",
+        "cancel",
+    }
+    assert isinstance(menu.await_args.kwargs["menu_button"], MenuButtonCommands)
+    polling.assert_awaited_once()
