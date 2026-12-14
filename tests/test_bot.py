@@ -22,6 +22,7 @@ def test_access_and_message_delivery():
     service.recover.return_value = []
     service.handle.return_value = Reply(text="Ответ")
     bot = AsyncMock()
+    bot.id = 42
     gateway = Gateway(bot, service, {7})
 
     def incoming(uid, chat_type="private"):
@@ -36,8 +37,19 @@ def test_access_and_message_delivery():
     asyncio.run(gateway.message(incoming(8)))
     asyncio.run(gateway.message(incoming(7, "group")))
     service.handle.assert_not_awaited()
-    asyncio.run(gateway.message(incoming(7)))
+    quoted = incoming(7).model_copy(
+        update={
+            "message_id": 2,
+            "from_user": User(id=42, is_bot=True, first_name="Bot"),
+            "text": "Чтобы создать профиль, укажите имя.",
+        }
+    )
+    asyncio.run(
+        gateway.message(incoming(7).model_copy(update={"reply_to_message": quoted}))
+    )
     service.handle.assert_awaited_once()
+    (received,) = service.handle.await_args.args
+    assert received.reply_to == 2 and received.reply_text == quoted.text
     bot.send_message.assert_awaited_once()
 
 

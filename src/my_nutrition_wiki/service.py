@@ -22,7 +22,7 @@ from .actions import (
 )
 from .journal import Snapshot
 from .markdown import daily_text
-from .models import Intent, Kind, Meal, Model, Record
+from .models import Intent, Meal, Model, Record
 from .vault import Library, Vault, fill_days
 
 COMMANDS = {
@@ -46,37 +46,13 @@ HELP = "\n".join(
     ]
 )
 
-HELP_TOPICS: dict[Kind, str] = {
-    "profile": (
-        "Чтобы создать профиль, напишите «Создай профиль Я». "
-        "Можно выбрать другое имя и указать часовой пояс. "
-        "По умолчанию используется Europe/Moscow."
-    ),
-    "event": (
-        "Чтобы записать приём пищи, напишите «Сегодня на завтрак ел овсянку». "
-        "Можно добавить количество, калории и БЖУ. "
-        "Чтобы открыть дневник за сегодня, используйте /today."
-    ),
-    "plan": (
-        "Чтобы создать план, напишите «Создай план Рабочий день. "
-        "Завтрак в 08:00, обед в 13:00, ужин в 19:00». "
-        "Чтобы назначить план профилю, используйте /set_meals_plan, "
-        "а чтобы снять план — /cancel_meals_plan. Активный график доступен по /schedule."
-    ),
-    "note": (
-        "Чтобы сохранить заметку, напишите «Создай заметку: купить овсянку». "
-        "Можно попросить привязать её к профилю, приёму пищи или плану. "
-        "Список заметок доступен по /notes."
-    ),
-    "summary": (
-        "Дневные сводки создаются автоматически после местной полуночи. "
-        "Чтобы посмотреть итог за конкретный день, напишите «Покажи сводку за вчера»."
-    ),
-}
-
 
 class Interpreter(Protocol):
     async def interpret(self, text: str, context: str) -> Intent: ...
+
+    async def answer_help(
+        self, text: str, rules: str, schema: str, reply_text: str | None
+    ) -> str: ...
 
 
 class Incoming(Model):
@@ -88,6 +64,7 @@ class Incoming(Model):
     processed_at: datetime | None = None
     text: str = ""
     reply_to: int | None = None
+    reply_text: str | None = None
     callback: str | None = None
 
     @property
@@ -205,6 +182,8 @@ def context_for(
             for r in records.values()
             if r.kind == kind
         ]
+    if msg.reply_text:
+        context["reply_text"] = msg.reply_text
     query = msg.text.casefold()
     entries = [r for r in records.values() if r.kind in ("note", "event")]
 
@@ -539,15 +518,21 @@ class Service:
         intent = await self._interpret(
             command, msg, records, request if reply else None
         )
-        if intent.action == "help":
-            return Reply(
-                text=HELP_TOPICS.get(intent.kind, HELP) if intent.kind else HELP
-            )
+        if intent.action in ("help", "welcome"):
+            return await self._help(msg, intent)
         if msg.reply_to and request and not reply:
             return Reply(text="Ответьте на актуальный запрос через /pending.")
         if intent.action == "read":
             return self._read(records, msg, intent)
         return self._write(library, request, msg, intent, reply, command)
+
+    async def _help(self, msg: Incoming, intent: Intent) -> Reply:
+        if intent.action == "welcome":
+            return Reply(text=HELP)
+        rules = self.vault.read("RULES.md") or ""
+        schema = self.vault.read("SCHEMA.md") or ""
+        answer = await self.agent.answer_help(msg.text, rules, schema, msg.reply_text)
+        return Reply(text=answer)
 
     async def _interpret(
         self, command: str, msg: Incoming, records: Records, request: Request | None

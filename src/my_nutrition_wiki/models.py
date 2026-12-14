@@ -53,7 +53,7 @@ class Meal(Model):
 class Intent(Model):
     """Данные, предложенные моделью до проверки прав и связей."""
 
-    action: Literal["create", "edit", "delete", "read", "help", "clarify"]
+    action: Literal["create", "edit", "delete", "read", "welcome", "help", "clarify"]
     kind: Kind | None = None
     target: str | None = None
     profile: str | None = None

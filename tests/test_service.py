@@ -16,6 +16,10 @@ class Stub:
         assert self.intent
         return self.intent
 
+    async def answer_help(self, text, rules, schema, reply_text):
+        self.answer_context = rules, schema, reply_text
+        return f"Ответ модели. {rules}. {schema}"
+
 
 def make_service(root):
     return Service(Vault(root), Stub())
@@ -503,21 +507,26 @@ def test_meal_with_partial_macros_is_saved_and_shown_in_diary(tmp_path):
     assert "Углеводы, г" in next((tmp_path / "events").rglob("*.md")).read_text()
 
 
-def test_profile_help_works_as_a_message_and_as_a_reply(tmp_path):
+def test_help_reads_current_vault_documents_and_uses_replied_text(tmp_path):
     service = make_service(tmp_path)
     general = send(service, 1, text="/help")
     assert "/today" in general.text
     for number, reply_to in [(2, None), (3, 100)]:
+        rules = f"Правила для проверки {number}"
+        schema = f"Схема для проверки {number}"
+        (tmp_path / "RULES.md").write_text(rules)
+        (tmp_path / "SCHEMA.md").write_text(schema)
+        quote = general.text if reply_to else None
         answer = send(
             service,
             number,
             Intent(action="help", kind="profile"),
             text="Расскажи как создавать профиль",
             reply_to=reply_to,
+            reply_text=quote,
         )
-        assert "Создай профиль Я" in answer.text
-        assert "Europe/Moscow" in answer.text
-        assert answer.text != general.text
+        assert answer.text == f"Ответ модели. {rules}. {schema}"
+        assert service.agent.answer_context == (rules, schema, quote)
     assert service.pending(7) is None
     assert not records(service, "profile")
 
@@ -533,5 +542,5 @@ def test_help_reply_to_earlier_message_preserves_pending_request(tmp_path):
         text="Как создать профиль?",
         reply_to=99,
     )
-    assert "Создай профиль Я" in answer.text
+    assert answer.text.startswith("Ответ модели.")
     assert service.pending(7).token == pending.token

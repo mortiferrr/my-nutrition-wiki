@@ -130,3 +130,25 @@ def test_provider_failure(monkeypatch):
     agent = Agent("https://api.openai.com/v1", "test-key", "gpt-4.1-mini")
     with pytest.raises(RuntimeError):
         asyncio.run(agent.interpret("Сегодня ел суп", "{}"))
+
+
+def test_help_answer_uses_documents_and_quote(monkeypatch):
+    requests = mock_api(
+        monkeypatch,
+        [call('{"action":"help","text":"Чтобы создать профиль, укажите имя."}')],
+    )
+    agent = Agent("https://api.openai.com/v1", "test-key", "gpt-4.1-mini")
+    answer = asyncio.run(
+        agent.answer_help(
+            "А как?", "Отдельные правила", "Описание профиля", "Создание профиля"
+        )
+    )
+    assert answer == "Чтобы создать профиль, укажите имя."
+    payload = json.loads(requests[0].content)
+    context = json.loads(payload["messages"][1]["content"])
+    assert context == {
+        "RULES.md": "Отдельные правила",
+        "SCHEMA.md": "Описание профиля",
+        "reply_text": "Создание профиля",
+    }
+    assert payload["messages"][2]["content"] == "А как?"

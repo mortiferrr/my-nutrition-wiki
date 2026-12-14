@@ -74,6 +74,7 @@ class Gateway:
             return
         if not message.text or message.chat.id != user.id:
             return
+        replied = message.reply_to_message
         incoming = Incoming(
             user=user.id,
             chat=message.chat.id,
@@ -82,8 +83,9 @@ class Gateway:
             text=message.text,
             sent=message.date,
             processed_at=datetime.now(UTC),
-            reply_to=message.reply_to_message.message_id
-            if message.reply_to_message
+            reply_to=replied.message_id if replied else None,
+            reply_text=replied.text
+            if replied and replied.from_user and replied.from_user.id == self.bot.id
             else None,
         )
         await self.dispatch(incoming)
