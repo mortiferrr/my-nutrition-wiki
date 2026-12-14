@@ -27,6 +27,8 @@ _TEXT: dict[Kind, str] = {
     "note": "Текст заметки",
 }
 _MD = MarkdownIt().enable("table")
+_ITEM_COLUMNS = ("name", "quantity", "calories")
+_MACRO_COLUMNS = ("protein_g", "fat_g", "carbs_g")
 _RAW = re.compile(r"raw/\d{4}-\d{2}-\d{2}/raw_[\w-]+\.md")
 _ESCAPE = str.maketrans({c: f"&#{ord(c)};" for c in r"\|#[]()*_`~"})
 
@@ -65,8 +67,7 @@ def _events(records: dict[str, Record], profile: str, day: date) -> list[Record]
 def _meal(event: Record) -> str:
     details: list[str] = []
     for item in event.items:
-        calories = f"{item.calories:g} ккал" if item.calories is not None else ""
-        attrs = ", ".join(filter(None, (item.quantity, calories)))
+        attrs = ", ".join(filter(None, (item.quantity, *item.nutrition_labels())))
         details.append(f"{item.name} ({attrs})" if attrs else item.name)
     return " ".join(filter(None, (event.time, event.meal_type, ", ".join(details))))
 
@@ -144,18 +145,35 @@ def _diary(record: Record, records: dict[str, Record], base: str) -> list[str]:
             f"- {_link(event, base)} — {_escape(_meal(event))}" for event in events
         )
     else:
-        table = [
-            "| Блюдо или продукт | Количество | Калорийность, ккал |",
-            "| --- | --- | --- |",
-        ]
-        for item in record.items:
-            quantity = _escape(item.quantity) if item.quantity else "null"
-            if item.quantity == "null":
-                quantity = "&#110;ull"
-            calories = str(item.calories) if item.calories is not None else "null"
-            table.append(f"| {_escape(item.name)} | {quantity} | {calories} |")
-        parts.extend(["## Состав приёма пищи", "\n".join(table)])
+        parts.extend(["## Состав приёма пищи", _item_table(record)])
     return parts
+
+
+def _item_table(record: Record) -> str:
+    has_macros = any(
+        value is not None
+        for item in record.items
+        for value in (item.protein_g, item.fat_g, item.carbs_g)
+    )
+    headers = ["Блюдо или продукт", "Количество", "Калорийность, ккал"]
+    if has_macros:
+        headers.extend(("Белки, г", "Жиры, г", "Углеводы, г"))
+    rows = [headers, ["---"] * len(headers)]
+    for item in record.items:
+        quantity = _escape(item.quantity) if item.quantity else "null"
+        if item.quantity == "null":
+            quantity = "&#110;ull"
+        values = [item.calories]
+        if has_macros:
+            values.extend((item.protein_g, item.fat_g, item.carbs_g))
+        rows.append(
+            [
+                _escape(item.name),
+                quantity,
+                *("null" if value is None else str(value) for value in values),
+            ]
+        )
+    return "\n".join("| " + " | ".join(row) + " |" for row in rows)
 
 
 def render(record: Record, records: dict[str, Record]) -> str:
@@ -192,7 +210,9 @@ def render(record: Record, records: dict[str, Record]) -> str:
     return f"---\n{header}---\n\n" + "\n\n".join(parts) + "\n"
 
 
-def _table(text: str, columns: tuple[str, ...]) -> list[dict[str, str | None]]:
+def _table(
+    text: str, columns: tuple[str, ...], optional: tuple[str, ...] = ()
+) -> list[dict[str, str | None]]:
     """Читает видимую таблицу, включая исправленные вручную значения."""
     rows: list[dict[str, str | None]] = []
     cells: list[str] = []
@@ -205,12 +225,13 @@ def _table(text: str, columns: tuple[str, ...]) -> list[dict[str, str | None]]:
         elif token.type == "inline" and body:
             cells.append(token.content)
         elif token.type == "tr_close" and body:
+            row_columns = columns if len(cells) == len(columns) else columns + optional
             rows.append(
                 {
                     name: None
                     if value == "null" and name != "name"
                     else html.unescape(value)
-                    for name, value in zip(columns, cells, strict=True)
+                    for name, value in zip(row_columns, cells, strict=True)
                 }
             )
     if not rows:
@@ -271,7 +292,7 @@ def _fields(path: str, kind: Kind, body: str) -> dict[str, Any]:
         )
         if kind == "event":
             fields["items"] = _table(
-                sections["Состав приёма пищи"], ("name", "quantity", "calories")
+                sections["Состав приёма пищи"], _ITEM_COLUMNS, _MACRO_COLUMNS
             )
     return fields
 

@@ -66,10 +66,11 @@ def describe(record: Record, records: Records) -> str:
             ]
         )
         for item in record.items:
-            calories = f", {item.calories:g} ккал" if item.calories is not None else ""
-            fields.append(
-                f"{item.name} — {item.quantity or 'количество неизвестно'}{calories}"
-            )
+            details = [
+                item.quantity or "количество неизвестно",
+                *item.nutrition_labels(),
+            ]
+            fields.append(f"{item.name} — {', '.join(details)}")
     if record.profile:
         fields.append("Профиль — " + records[record.profile].title)
     fields.extend(f"{s.name} — {s.time}" for s in record.schedule)

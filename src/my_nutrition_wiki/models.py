@@ -23,6 +23,23 @@ class Item(Model):
     name: Name
     quantity: Name | None = None
     calories: float | None = Field(default=None, ge=0)
+    protein_g: float | None = Field(default=None, ge=0)
+    fat_g: float | None = Field(default=None, ge=0)
+    carbs_g: float | None = Field(default=None, ge=0)
+
+    def nutrition_labels(self) -> list[str]:
+        nutrients = [
+            f"{label} {value:g} г"
+            for label, value in (
+                ("белки", self.protein_g),
+                ("жиры", self.fat_g),
+                ("углеводы", self.carbs_g),
+            )
+            if value is not None
+        ]
+        if self.calories is not None:
+            nutrients.insert(0, f"{self.calories:g} ккал")
+        return nutrients
 
 
 class Meal(Model):

@@ -465,3 +465,39 @@ def test_meal_in_empty_vault_explains_how_to_create_a_profile(tmp_path):
     assert "Создай профиль" in reply.text
     assert service.pending(7) is None
     assert not records(service, "event")
+
+
+def test_meal_with_partial_macros_is_saved_and_shown_in_diary(tmp_path):
+    service = make_service(tmp_path)
+    send(service, 1, Intent(action="create", kind="profile", title="Я"))
+    intent = Intent.model_validate(
+        {
+            "action": "create",
+            "kind": "event",
+            "meals": [
+                {
+                    "day": "today",
+                    "items": [
+                        {
+                            "name": "Хлопья",
+                            "quantity": "150 г",
+                            "protein_g": 9.45,
+                            "fat_g": 0,
+                            "carbs_g": 119.25,
+                            "calories": 564,
+                        },
+                        {"name": "Молоко", "protein_g": 9},
+                    ],
+                }
+            ],
+        }
+    )
+    reply = send(service, 2, intent)
+    diary = send(service, 3, text="/today")
+    for result in (reply, diary):
+        assert "белки 9.45 г" in result.text
+        assert "жиры 0 г" in result.text
+        assert "углеводы 119.25 г" in result.text
+    (meal,) = records(service, "event")
+    assert meal.items == intent.meals[0].items
+    assert "Углеводы, г" in next((tmp_path / "events").rglob("*.md")).read_text()
